@@ -1,0 +1,8 @@
+services:
+  api:
+    environment:
+      ENTORNO: 'produccion'
+
+  worker:
+    environment:
+      ENTORNO: 'produccion'

@@ -1,0 +1,1293 @@
+openapi: 3.1.0
+info:
+  title: API Maestros Contables
+  version: 1.0.0
+  description: |
+    API corporativa de Contabilidad para consulta y mantenimiento de catálogos,
+    centros de costo, mapeos organizacionales y resolución de cadenas contables.
+    Cualquier cambio incompatible requiere una nueva versión mayor (/v2).
+
+servers:
+  - url: https://maestros.cmex.canon.com
+    description: Producción
+  - url: https://localhost
+    description: Desarrollo local (Docker + Nginx)
+
+security:
+  - OAuth2Entra: [maestros.lectura]
+  - ApiKeyHeader: []
+
+tags:
+  - name: Salud
+    description: Verificación de disponibilidad y estado del servicio
+  - name: Catálogos
+    description: Catálogos maestros (compañías, grupos, canales, productos/GL, proyectos, cuentas, conceptos)
+  - name: Centros y Mapeo
+    description: Centros de costo, vigencias, mapeo departamento-centro y reglas de imputación
+  - name: Cadenas
+    description: Resolución dinámica de cadenas contables de 7 segmentos
+  - name: Sincronización
+    description: Consulta incremental de cambios mediante rowversion para copias locales
+  - name: Cargas
+    description: Carga masiva desde Excel con flujo de vista previa y aplicación transaccional
+  - name: Administración
+    description: Detección de huecos y cierre de periodos mensuales
+
+paths:
+  /salud:
+    get:
+      tags: [Salud]
+      summary: Liveness probe
+      security: []
+      responses:
+        '200':
+          description: El servicio HTTP está activo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  estado:
+                    type: string
+                    example: ok
+
+  /salud/lista:
+    get:
+      tags: [Salud]
+      summary: Readiness probe (verifica conexión a SQL Server y última revisión)
+      security: []
+      responses:
+        '200':
+          description: Servicio listo para atender peticiones
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  estado:
+                    type: string
+                    example: listo
+                  base_datos:
+                    type: string
+                    example: conectada
+                  ultima_revision_huecos:
+                    type: string
+                    format: date-time
+                    nullable: true
+        '503':
+          description: Base de datos no disponible
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /v1/companias:
+    get:
+      tags: [Catálogos]
+      summary: Listar compañías y libros contables
+      parameters:
+        - $ref: '#/components/parameters/ActivosParam'
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimiteParam'
+      responses:
+        '200':
+          description: Lista paginada de compañías
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginadoCompanias'
+
+  /v1/grupos:
+    get:
+      tags: [Catálogos]
+      summary: Listar grupos de reporte (ADM, BICG, ITCG)
+      parameters:
+        - $ref: '#/components/parameters/ActivosParam'
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimiteParam'
+      responses:
+        '200':
+          description: Lista paginada de grupos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginadoCatalogoSimple'
+
+  /v1/canales:
+    get:
+      tags: [Catálogos]
+      summary: Listar canales contables
+      parameters:
+        - $ref: '#/components/parameters/ActivosParam'
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimiteParam'
+      responses:
+        '200':
+          description: Lista paginada de canales
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginadoCatalogoSimple'
+
+  /v1/productos:
+    get:
+      tags: [Catálogos]
+      summary: Listar productos / líneas GL (YI, DH, SK, ZZ, etc.)
+      parameters:
+        - $ref: '#/components/parameters/ActivosParam'
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimiteParam'
+      responses:
+        '200':
+          description: Lista paginada de productos GL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginadoCatalogoSimple'
+    post:
+      tags: [Catálogos]
+      summary: Dar de alta un nuevo producto (GL)
+      security:
+        - OAuth2Entra: [maestros.escritura]
+        - ApiKeyHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogoSimpleAlta'
+      responses:
+        '201':
+          description: Producto creado
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogoSimpleItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /v1/productos/{codigo}:
+    patch:
+      tags: [Catálogos]
+      summary: Actualizar nombre o estado activo de un producto (GL)
+      security:
+        - OAuth2Entra: [maestros.escritura]
+        - ApiKeyHeader: []
+      parameters:
+        - name: codigo
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/IfMatchHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nombre:
+                  type: string
+                activo:
+                  type: boolean
+      responses:
+        '200':
+          description: Producto actualizado
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogoSimpleItem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+
+  /v1/proyectos:
+    get:
+      tags: [Catálogos]
+      summary: Listar proyectos contables
+      parameters:
+        - $ref: '#/components/parameters/ActivosParam'
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimiteParam'
+      responses:
+        '200':
+          description: Lista paginada de proyectos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginadoCatalogoSimple'
+
+  /v1/cuentas:
+    get:
+      tags: [Catálogos]
+      summary: Listar cuentas contables vigentes en una fecha
+      parameters:
+        - $ref: '#/components/parameters/VigentesEnParam'
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimiteParam'
+      responses:
+        '200':
+          description: Lista paginada de cuentas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginadoCuentas'
+
+  /v1/conceptos:
+    get:
+      tags: [Catálogos]
+      summary: Listar conceptos de un sistema con su cuenta vigente
+      parameters:
+        - name: sistema
+          in: query
+          required: true
+          schema:
+            type: string
+            example: BT
+        - $ref: '#/components/parameters/VigentesEnParam'
+      responses:
+        '200':
+          description: Lista de conceptos y su cuenta imputable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ConceptoConCuenta'
+
+  /v1/centros:
+    get:
+      tags: [Centros y Mapeo]
+      summary: Listar centros con sus códigos (ARCS, S21, EDM) y atributos vigentes
+      parameters:
+        - $ref: '#/components/parameters/VigentesEnParam'
+        - name: grupo
+          in: query
+          required: false
+          schema:
+            type: string
+            example: BICG
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimiteParam'
+      responses:
+        '200':
+          description: Lista paginada de centros vigentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginadoCentros'
+    post:
+      tags: [Centros y Mapeo]
+      summary: Dar de alta un nuevo centro de costo con su vigencia inicial
+      security:
+        - OAuth2Entra: [maestros.escritura]
+        - ApiKeyHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CentroAlta'
+      responses:
+        '201':
+          description: Centro creado
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CentroDetalle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /v1/centros/{centro_id}:
+    get:
+      tags: [Centros y Mapeo]
+      summary: Obtener un centro con todo su historial de códigos y atributos
+      parameters:
+        - name: centro_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Historial completo del centro
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CentroDetalle'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/centros/{centro_id}/vigencias:
+    post:
+      tags: [Centros y Mapeo]
+      summary: Registrar una nueva vigencia de códigos o atributos para un centro (cierra la anterior)
+      security:
+        - OAuth2Entra: [maestros.escritura]
+        - ApiKeyHeader: []
+      parameters:
+        - name: centro_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+        - $ref: '#/components/parameters/IfMatchHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevaVigenciaCentro'
+      responses:
+        '201':
+          description: Nueva vigencia aplicada
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CentroDetalle'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+
+  /v1/departamentos-centro:
+    get:
+      tags: [Centros y Mapeo]
+      summary: Consultar mapeo departamento -> centro vigente en una fecha
+      parameters:
+        - $ref: '#/components/parameters/VigentesEnParam'
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimiteParam'
+      responses:
+        '200':
+          description: Mapeos vigentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginadoDepartamentosCentro'
+    post:
+      tags: [Centros y Mapeo]
+      summary: Registrar nueva vigencia de mapeo departamento -> centro
+      security:
+        - OAuth2Entra: [maestros.escritura]
+        - ApiKeyHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartamentoCentroAlta'
+      responses:
+        '201':
+          description: Vigencia de mapeo registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartamentoCentroItem'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /v1/reglas-imputacion:
+    post:
+      tags: [Centros y Mapeo]
+      summary: Registrar nueva vigencia de regla (sistema, concepto) -> cuenta
+      security:
+        - OAuth2Entra: [maestros.escritura]
+        - ApiKeyHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReglaImputacionAlta'
+      responses:
+        '201':
+          description: Regla registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConceptoConCuenta'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /v1/cadenas/resolver:
+    post:
+      tags: [Cadenas]
+      summary: Resolver hasta 500 cadenas contables en lote (solo lectura)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolverCadenasRequest'
+      responses:
+        '200':
+          description: Resultado de la resolución por cada renglón solicitado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolverCadenasResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /v1/{recurso}/cambios:
+    get:
+      tags: [Sincronización]
+      summary: Obtener cambios incrementales desde un rowversion para sincronizar copias locales
+      parameters:
+        - name: recurso
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - centros
+              - departamentos-centro
+              - canales
+              - grupos
+              - productos
+              - cuentas
+              - conceptos
+        - name: desde
+          in: query
+          required: false
+          description: Último token rowversion hexadecimal recibido (ej. 0x00000000000A1000)
+          schema:
+            type: string
+            pattern: '^0x[0-9A-Fa-f]{16}$'
+            default: '0x0000000000000000'
+        - name: limite
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 500
+      responses:
+        '200':
+          description: Lote de registros modificados desde la versión indicada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CambiosResponse'
+
+  /v1/huecos:
+    get:
+      tags: [Administración]
+      summary: Reportar inconsistencias pendientes (deptos sin centro, centros sin ARCS/atributos, conceptos sin regla)
+      responses:
+        '200':
+          description: Listado de huecos detectados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HuecosResponse'
+
+  /v1/cargas:
+    post:
+      tags: [Cargas]
+      summary: Subir archivo Excel a staging y generar vista previa sin aplicar cambios
+      security:
+        - OAuth2Entra: [maestros.escritura]
+        - ApiKeyHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [tipo, archivo]
+              properties:
+                tipo:
+                  type: string
+                  enum: [ESTRUCTURA, CUENTAS, MAPEO]
+                archivo:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Vista previa generada en staging
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CargaPreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /v1/cargas/{carga_id}:
+    get:
+      tags: [Cargas]
+      summary: Consultar estado y vista previa de una carga en staging
+      security:
+        - OAuth2Entra: [maestros.escritura]
+        - ApiKeyHeader: []
+      parameters:
+        - name: carga_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Detalle de la carga
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CargaPreview'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/cargas/{carga_id}/aplicar:
+    post:
+      tags: [Cargas]
+      summary: Aplicar transaccionalmente una carga previamente validada
+      security:
+        - OAuth2Entra: [maestros.escritura]
+        - ApiKeyHeader: []
+      parameters:
+        - name: carga_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/IfMatchHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      responses:
+        '200':
+          description: Carga aplicada exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CargaPreview'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+
+  /v1/meses-cerrados:
+    post:
+      tags: [Administración]
+      summary: Cerrar un periodo contable mensual para impedir cambios retroactivos
+      security:
+        - OAuth2Entra: [maestros.escritura]
+        - ApiKeyHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [anio, mes]
+              properties:
+                anio:
+                  type: integer
+                  example: 2026
+                mes:
+                  type: integer
+                  minimum: 1
+                  maximum: 12
+                  example: 11
+      responses:
+        '201':
+          description: Mes cerrado correctamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  anio:
+                    type: integer
+                  mes:
+                    type: integer
+                  cerrado_por:
+                    type: string
+                  cerrado_en:
+                    type: string
+                    format: date-time
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+components:
+  securitySchemes:
+    OAuth2Entra:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token
+          scopes:
+            maestros.lectura: Consultar catálogos, centros, cambios y resolver cadenas
+            maestros.escritura: Administrar catálogos, vigencias, cargas Excel y cierres de mes
+    ApiKeyHeader:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: Llave temporal solo para entornos de desarrollo y QA
+
+  parameters:
+    ActivosParam:
+      name: activos
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: true
+    VigentesEnParam:
+      name: vigentes_en
+      in: query
+      required: false
+      description: Fecha de corte YYYY-MM-DD (por defecto hoy)
+      schema:
+        type: string
+        format: date
+    CursorParam:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    LimiteParam:
+      name: limite
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 100
+    IfMatchHeader:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag obtenido previamente para control de concurrencia optimista
+      schema:
+        type: string
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Identificador único de petición para evitar duplicados en reintentos
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Datos de entrada inválidos
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    Conflict:
+      description: Conflicto de negocio (mes cerrado, duplicado o vigencia traslapada)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    PreconditionFailed:
+      description: ETag no coincide (el recurso fue modificado por otro usuario)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+  schemas:
+    ProblemDetail:
+      type: object
+      required: [type, title, status, detail]
+      properties:
+        type:
+          type: string
+          example: https://maestros/errores/mes-cerrado
+        title:
+          type: string
+          example: Mes cerrado
+        status:
+          type: integer
+          example: 409
+        detail:
+          type: string
+          example: 'No se aceptan cambios con vigencia en noviembre 2026: el mes está cerrado.'
+        correlation_id:
+          type: string
+          example: 4f1c9b2e-8a12-4d3e-9f01-123456789abc
+
+    CatalogoSimpleItem:
+      type: object
+      required: [codigo, nombre, activo]
+      properties:
+        codigo:
+          type: string
+        nombre:
+          type: string
+        activo:
+          type: boolean
+
+    CatalogoSimpleAlta:
+      type: object
+      required: [codigo, nombre]
+      properties:
+        codigo:
+          type: string
+          maxLength: 20
+        nombre:
+          type: string
+          maxLength: 150
+
+    PaginadoCatalogoSimple:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogoSimpleItem'
+        siguiente_cursor:
+          type: string
+          nullable: true
+
+    CompaniaItem:
+      type: object
+      properties:
+        compania_id:
+          type: integer
+        libro:
+          type: string
+          example: ACU
+        codigo:
+          type: string
+          example: '041'
+        nombre:
+          type: string
+        activa:
+          type: boolean
+
+    PaginadoCompanias:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompaniaItem'
+        siguiente_cursor:
+          type: string
+          nullable: true
+
+    CuentaItem:
+      type: object
+      properties:
+        cuenta:
+          type: string
+          pattern: '^[0-9]{8}$'
+          example: '63102001'
+        nombre:
+          type: string
+        vigente_desde:
+          type: string
+          format: date
+        vigente_hasta:
+          type: string
+          format: date
+          nullable: true
+
+    PaginadoCuentas:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CuentaItem'
+        siguiente_cursor:
+          type: string
+          nullable: true
+
+    ConceptoConCuenta:
+      type: object
+      properties:
+        sistema:
+          type: string
+          example: BT
+        concepto:
+          type: string
+          example: HOTEL
+        nombre:
+          type: string
+        activo:
+          type: boolean
+        cuenta_vigente:
+          type: string
+          nullable: true
+          example: '63102001'
+        vigente_desde:
+          type: string
+          format: date
+          nullable: true
+        vigente_hasta:
+          type: string
+          format: date
+          nullable: true
+
+    CentroCodigoVigencia:
+      type: object
+      properties:
+        sistema:
+          type: string
+          enum: [S21, ARCS, EDM]
+        codigo:
+          type: string
+        vigente_desde:
+          type: string
+          format: date
+        vigente_hasta:
+          type: string
+          format: date
+          nullable: true
+
+    CentroAtributoVigencia:
+      type: object
+      properties:
+        grupo:
+          type: string
+        compania:
+          type: string
+        libro:
+          type: string
+        canal:
+          type: string
+        producto_omision:
+          type: string
+          nullable: true
+        proyecto_omision:
+          type: string
+        vigente_desde:
+          type: string
+          format: date
+        vigente_hasta:
+          type: string
+          format: date
+          nullable: true
+
+    CentroDetalle:
+      type: object
+      properties:
+        centro_id:
+          type: integer
+        nombre:
+          type: string
+        activo:
+          type: boolean
+        codigos:
+          type: array
+          items:
+            $ref: '#/components/schemas/CentroCodigoVigencia'
+        atributos:
+          type: array
+          items:
+            $ref: '#/components/schemas/CentroAtributoVigencia'
+
+    PaginadoCentros:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CentroDetalle'
+        siguiente_cursor:
+          type: string
+          nullable: true
+
+    CentroAlta:
+      type: object
+      required:
+        [
+          nombre,
+          vigente_desde,
+          arcs,
+          grupo,
+          compania_id,
+          canal,
+          proyecto_omision,
+        ]
+      properties:
+        nombre:
+          type: string
+        vigente_desde:
+          type: string
+          format: date
+        arcs:
+          type: string
+          pattern: '^[0-9]{6}$'
+        s21:
+          type: string
+          pattern: '^[A-Za-z0-9]{5}$'
+          nullable: true
+        edm:
+          type: string
+          nullable: true
+        grupo:
+          type: string
+        compania_id:
+          type: integer
+        canal:
+          type: string
+        producto_omision:
+          type: string
+          nullable: true
+        proyecto_omision:
+          type: string
+
+    NuevaVigenciaCentro:
+      type: object
+      required: [vigente_desde]
+      properties:
+        vigente_desde:
+          type: string
+          format: date
+        arcs:
+          type: string
+          pattern: '^[0-9]{6}$'
+          nullable: true
+        s21:
+          type: string
+          pattern: '^[A-Za-z0-9]{5}$'
+          nullable: true
+        edm:
+          type: string
+          nullable: true
+        grupo:
+          type: string
+          nullable: true
+        compania_id:
+          type: integer
+          nullable: true
+        canal:
+          type: string
+          nullable: true
+        producto_omision:
+          type: string
+          nullable: true
+        proyecto_omision:
+          type: string
+          nullable: true
+
+    DepartamentoCentroItem:
+      type: object
+      properties:
+        departamento_id:
+          type: integer
+        s21:
+          type: string
+        centro_id:
+          type: integer
+        vigente_desde:
+          type: string
+          format: date
+        vigente_hasta:
+          type: string
+          format: date
+          nullable: true
+
+    PaginadoDepartamentosCentro:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DepartamentoCentroItem'
+        siguiente_cursor:
+          type: string
+          nullable: true
+
+    DepartamentoCentroAlta:
+      type: object
+      required: [departamento_id, s21, centro_id, vigente_desde]
+      properties:
+        departamento_id:
+          type: integer
+        s21:
+          type: string
+          pattern: '^[A-Za-z0-9]{5}$'
+        centro_id:
+          type: integer
+        vigente_desde:
+          type: string
+          format: date
+
+    ReglaImputacionAlta:
+      type: object
+      required: [sistema, concepto, cuenta, vigente_desde]
+      properties:
+        sistema:
+          type: string
+        concepto:
+          type: string
+        cuenta:
+          type: string
+          pattern: '^[0-9]{8}$'
+        vigente_desde:
+          type: string
+          format: date
+
+    RenglonResolverInput:
+      type: object
+      required: [ref, concepto]
+      properties:
+        ref:
+          type: string
+          description: Identificador de correlación del renglón en el sistema consumidor (ej. 5899-1)
+        concepto:
+          type: string
+          example: HOTEL
+        departamento_id:
+          type: integer
+          nullable: true
+        centro_id:
+          type: integer
+          nullable: true
+          description: Opcional; si se envía, anula la búsqueda por departamento_id
+        producto:
+          type: string
+          nullable: true
+          description: Código GL; si no se envía, intenta usar producto_omision del centro
+        fecha:
+          type: string
+          format: date
+          nullable: true
+          description: Opcional; anula la fecha general de la petición
+
+    ResolverCadenasRequest:
+      type: object
+      required: [sistema, fecha, renglones]
+      properties:
+        sistema:
+          type: string
+          example: BT
+        fecha:
+          type: string
+          format: date
+          example: '2026-11-23'
+        renglones:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/RenglonResolverInput'
+
+    FaltanteItem:
+      type: object
+      required: [codigo, detalle]
+      properties:
+        codigo:
+          type: string
+          enum:
+            - SIN_CENTRO
+            - SIN_ARCS
+            - SIN_ATRIBUTOS
+            - GL_INVALIDO
+            - SIN_REGLA
+            - CUENTA_NO_VIGENTE
+        detalle:
+          type: string
+
+    RenglonResolverOutput:
+      type: object
+      required: [ref, cadena, segmentos, faltantes]
+      properties:
+        ref:
+          type: string
+        cadena:
+          type: string
+          nullable: true
+          example: 'ACU-041-426006-63102001-YI-998-000-0000-000'
+        segmentos:
+          type: object
+          nullable: true
+          properties:
+            libro:
+              type: string
+            compania:
+              type: string
+            arcs:
+              type: string
+            cuenta:
+              type: string
+            producto:
+              type: string
+            canal:
+              type: string
+            proyecto:
+              type: string
+        centro:
+          type: object
+          nullable: true
+          properties:
+            centro_id:
+              type: integer
+            nombre:
+              type: string
+            s21:
+              type: string
+              nullable: true
+            grupo:
+              type: string
+        faltantes:
+          type: array
+          items:
+            $ref: '#/components/schemas/FaltanteItem'
+
+    ResolverCadenasResponse:
+      type: object
+      required: [version_maestros, renglones]
+      properties:
+        version_maestros:
+          type: string
+          example: '0x00000000000A1F2C'
+        renglones:
+          type: array
+          items:
+            $ref: '#/components/schemas/RenglonResolverOutput'
+
+    CambiosResponse:
+      type: object
+      required: [cambios, siguiente, hay_mas]
+      properties:
+        cambios:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        siguiente:
+          type: string
+          example: '0x00000000000A1F2C'
+        hay_mas:
+          type: boolean
+
+    HuecosResponse:
+      type: object
+      properties:
+        departamentos_sin_centro:
+          type: array
+          items:
+            type: object
+            properties:
+              departamento_id:
+                type: integer
+              s21:
+                type: string
+                nullable: true
+        centros_sin_arcs:
+          type: array
+          items:
+            type: object
+            properties:
+              centro_id:
+                type: integer
+              nombre:
+                type: string
+        centros_sin_atributos:
+          type: array
+          items:
+            type: object
+            properties:
+              centro_id:
+                type: integer
+              nombre:
+                type: string
+        conceptos_sin_regla:
+          type: array
+          items:
+            type: object
+            properties:
+              sistema:
+                type: string
+              concepto:
+                type: string
+
+    CargaPreview:
+      type: object
+      properties:
+        carga_id:
+          type: integer
+        tipo:
+          type: string
+          enum: [ESTRUCTURA, CUENTAS, MAPEO]
+        estado:
+          type: string
+          enum: [PREVIA, APLICADA, DESCARTADA]
+        archivo_hash:
+          type: string
+        resumen:
+          type: object
+          properties:
+            leidas:
+              type: integer
+            agrega:
+              type: integer
+            cambia:
+              type: integer
+            rechazadas:
+              type: integer
+        rechazos:
+          type: array
+          items:
+            type: object
+            properties:
+              fila:
+                type: integer
+              motivo:
+                type: string

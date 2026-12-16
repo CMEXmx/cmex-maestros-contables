@@ -1,0 +1,2 @@
+-- Referencia consolidada del esquema de Maestros Contables.
+-- Las migraciones ejecutables se encuentran en db/migraciones/001..003.

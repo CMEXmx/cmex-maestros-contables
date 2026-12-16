@@ -1,0 +1,72 @@
+name: CI Maestros Contables
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  test-y-lint:
+    runs-on: ubuntu-latest
+
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: 'PasswordFuerteCI123!'
+          MSSQL_PID: 'Developer'
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'PasswordFuerteCI123!' -C -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar driver ODBC 18 y sqlcmd
+        run: |
+          curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | sudo gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg
+          curl -fsSL https://packages.microsoft.com/config/ubuntu/24.04/prod.list | sudo tee /etc/apt/sources.list.d/mssql-release.list
+          sudo apt-get update
+          sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 mssql-tools18 unixodbc-dev
+
+      - name: Instalar dependencias Python
+        run: |
+          pip install --upgrade pip
+          pip install -r api/requirements.txt ruff
+
+      - name: Lint con Ruff
+        run: ruff check api/
+
+      - name: Ejecutar migraciones y semilla SQL
+        run: |
+          export PATH="$PATH:/opt/mssql-tools18/bin"
+          SQLCMD="sqlcmd -S 127.0.0.1,1433 -U sa -P PasswordFuerteCI123! -C -b -I"
+          $SQLCMD -Q "CREATE DATABASE cmex_maestros_contables;"
+          for s in db/migraciones/*.sql; do
+            $SQLCMD -d cmex_maestros_contables -v APP_DB_USER="svc_maestros_api" -v APP_DB_PASSWORD="PasswordApiCI123!" -i "$s"
+          done
+          $SQLCMD -d cmex_maestros_contables -i db/datos/semilla_inicial.sql
+
+      - name: Ejecutar Pytest
+        working-directory: api
+        env:
+          DB_HOST: '127.0.0.1'
+          DB_PORT: '1433'
+          DB_NAME: 'cmex_maestros_contables'
+          APP_DB_USER: 'svc_maestros_api'
+          APP_DB_PASSWORD: 'PasswordApiCI123!'
+          DB_ENCRYPT: 'false'
+          AUTH_MODO: 'llave'
+          API_LLAVES_HASH: 'bt-ci:8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92'
+        run: pytest -v

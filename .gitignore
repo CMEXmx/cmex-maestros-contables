@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+infra/nginx/certs/*
+!infra/nginx/certs/.gitkeep
+*.xlsx
+*.xls
+*.csv
+*.bak
+data/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
