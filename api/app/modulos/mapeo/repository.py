@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.modulos.catalogos.schemas import ConceptoConCuenta
 from app.modulos.mapeo.schemas import (
     DepartamentoCentroAlta,
+    DepartamentoCentroCierre,
     DepartamentoCentroItem,
     MesCerradoAlta,
     MesCerradoItem,
@@ -64,6 +65,33 @@ def registrar_departamento_centro(
             "s21": datos.s21,
             "centro_id": datos.centro_id,
             "vigente_desde": datos.vigente_desde,
+            "usuario": usuario,
+        },
+    ).first()
+    db.commit()
+    return DepartamentoCentroItem(
+        departamento_id=row.departamento_id,
+        s21=row.s21,
+        centro_id=row.centro_id,
+        vigente_desde=row.vigente_desde,
+        vigente_hasta=row.vigente_hasta,
+    )
+
+
+def cerrar_departamento_centro(
+    db: Session,
+    departamento_id: int,
+    datos: DepartamentoCentroCierre,
+    usuario: str,
+) -> DepartamentoCentroItem:
+    row = db.execute(
+        text(
+            "EXEC mc.usp_cerrar_departamento_centro "
+            ":departamento_id, :vigente_hasta, :usuario"
+        ),
+        {
+            "departamento_id": departamento_id,
+            "vigente_hasta": datos.vigente_hasta,
             "usuario": usuario,
         },
     ).first()

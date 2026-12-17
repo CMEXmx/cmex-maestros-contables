@@ -22,6 +22,10 @@ class DepartamentoCentroAlta(BaseModel):
     vigente_desde: date
 
 
+class DepartamentoCentroCierre(BaseModel):
+    vigente_hasta: date
+
+
 class ReglaImputacionAlta(BaseModel):
     sistema: str = Field(..., min_length=1, max_length=20)
     concepto: str = Field(..., min_length=1, max_length=30)

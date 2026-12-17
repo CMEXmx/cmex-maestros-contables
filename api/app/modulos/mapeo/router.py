@@ -8,6 +8,7 @@ from app.modulos.catalogos.schemas import ConceptoConCuenta
 from app.modulos.mapeo import repository
 from app.modulos.mapeo.schemas import (
     DepartamentoCentroAlta,
+    DepartamentoCentroCierre,
     DepartamentoCentroItem,
     MesCerradoAlta,
     MesCerradoItem,
@@ -42,6 +43,21 @@ def post_departamento_centro(
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> DepartamentoCentroItem:
     return repository.registrar_departamento_centro(db, datos, identidad.consumidor)
+
+
+@router.post(
+    "/departamentos-centro/{departamento_id}/cerrar",
+    response_model=DepartamentoCentroItem,
+)
+def post_cerrar_departamento_centro(
+    departamento_id: int,
+    datos: DepartamentoCentroCierre,
+    db: Session = Depends(get_db),
+    identidad: IdentidadConsumidor = Depends(requerir_escritura),
+) -> DepartamentoCentroItem:
+    return repository.cerrar_departamento_centro(
+        db, departamento_id, datos, identidad.consumidor
+    )
 
 
 @router.post(

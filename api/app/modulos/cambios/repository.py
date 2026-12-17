@@ -34,6 +34,41 @@ def _consultar_catalogo_cambios(
     return cambios, siguiente, hay_mas
 
 
+def _consultar_companias_cambios(
+    db: Session,
+    desde_bytes: bytes,
+    limite: int,
+) -> tuple[list[dict], str, bool]:
+    rows = db.execute(
+        text(
+            """
+            SELECT TOP (:limite)
+                   compania_id, libro, codigo, nombre, activa, version
+            FROM mc.companias
+            WHERE version > :desde
+            ORDER BY version ASC
+            """
+        ),
+        {"desde": desde_bytes, "limite": limite + 1},
+    ).all()
+    hay_mas = len(rows) > limite
+    recorte = rows[:limite]
+
+    cambios = [
+        {
+            "compania_id": r.compania_id,
+            "eliminado": False,
+            "libro": r.libro,
+            "codigo": r.codigo,
+            "nombre": r.nombre,
+            "activa": bool(r.activa),
+        }
+        for r in recorte
+    ]
+    siguiente = bytes_a_version_hex(recorte[-1].version) if recorte else bytes_a_version_hex(desde_bytes)
+    return cambios, siguiente, hay_mas
+
+
 def _consultar_cuentas_cambios(
     db: Session,
     desde_bytes: bytes,
@@ -264,6 +299,8 @@ def obtener_cambios_recurso(
         return _consultar_centros_cambios(db, desde_bytes, limite)
     if recurso == "departamentos-centro":
         return _consultar_departamentos_cambios(db, desde_bytes, limite)
+    if recurso == "companias":
+        return _consultar_companias_cambios(db, desde_bytes, limite)
     if recurso == "cuentas":
         return _consultar_cuentas_cambios(db, desde_bytes, limite)
     if recurso == "conceptos":
@@ -273,6 +310,7 @@ def obtener_cambios_recurso(
         "canales": ("mc.canales", "canal"),
         "grupos": ("mc.grupos", "grupo"),
         "productos": ("mc.productos", "producto"),
+        "proyectos": ("mc.proyectos", "proyecto"),
     }
     tabla, col_pk = mapa_catalogos[recurso]
     return _consultar_catalogo_cambios(db, tabla, col_pk, desde_bytes, limite)

@@ -57,3 +57,8 @@ class NuevaVigenciaCentro(BaseModel):
     canal: str | None = Field(default=None, max_length=10)
     producto_omision: str | None = Field(default=None, max_length=10)
     proyecto_omision: str | None = Field(default=None, max_length=20)
+
+
+class CentroPatch(BaseModel):
+    nombre: str | None = Field(default=None, min_length=1, max_length=150)
+    activo: bool | None = None

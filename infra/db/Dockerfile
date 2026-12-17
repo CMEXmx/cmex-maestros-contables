@@ -12,6 +12,6 @@ ENV PATH="$PATH:/opt/mssql-tools18/bin"
 WORKDIR /db-init
 COPY db/ /db-init/db/
 COPY infra/db/init.sh /db-init/init.sh
-RUN chmod +x /db-init/init.sh
+RUN sed -i 's/\r$//' /db-init/init.sh && chmod +x /db-init/init.sh
 
 ENTRYPOINT ["/db-init/init.sh"]

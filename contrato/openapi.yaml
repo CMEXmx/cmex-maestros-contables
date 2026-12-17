@@ -346,6 +346,40 @@ paths:
                 $ref: '#/components/schemas/CentroDetalle'
         '404':
           $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Centros y Mapeo]
+      summary: Actualizar nombre o estado activo de un centro (concurrencia optimista con If-Match)
+      security:
+        - OAuth2Entra: [maestros.escritura]
+        - ApiKeyHeader: []
+      parameters:
+        - name: centro_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/IfMatchHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CentroPatch'
+      responses:
+        '200':
+          description: Centro actualizado
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CentroDetalle'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
 
   /v1/centros/{centro_id}/vigencias:
     post:
@@ -423,6 +457,37 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /v1/departamentos-centro/{departamento_id}/cerrar:
+    post:
+      tags: [Centros y Mapeo]
+      summary: Cerrar la excepción abierta de un departamento fijando vigente_hasta
+      security:
+        - OAuth2Entra: [maestros.escritura]
+        - ApiKeyHeader: []
+      parameters:
+        - name: departamento_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartamentoCentroCierre'
+      responses:
+        '200':
+          description: Excepción cerrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartamentoCentroItem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
   /v1/reglas-imputacion:
     post:
       tags: [Centros y Mapeo]
@@ -481,9 +546,11 @@ paths:
             enum:
               - centros
               - departamentos-centro
+              - companias
               - canales
               - grupos
               - productos
+              - proyectos
               - cuentas
               - conceptos
         - name: desde
@@ -1025,6 +1092,18 @@ components:
           type: string
           nullable: true
 
+    CentroPatch:
+      type: object
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 150
+          nullable: true
+        activo:
+          type: boolean
+          nullable: true
+
     DepartamentoCentroItem:
       type: object
       properties:
@@ -1068,6 +1147,14 @@ components:
           type: string
           format: date
 
+    DepartamentoCentroCierre:
+      type: object
+      required: [vigente_hasta]
+      properties:
+        vigente_hasta:
+          type: string
+          format: date
+
     ReglaImputacionAlta:
       type: object
       required: [sistema, concepto, cuenta, vigente_desde]
@@ -1096,6 +1183,11 @@ components:
         departamento_id:
           type: integer
           nullable: true
+        s21:
+          type: string
+          pattern: '^[A-Za-z0-9]{5}$'
+          nullable: true
+          description: Opcional; fallback cuando departamento_id no tiene excepción en departamento_centro (requiere centro S21 único)
         centro_id:
           type: integer
           nullable: true

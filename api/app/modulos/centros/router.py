@@ -9,6 +9,7 @@ from app.modulos.centros import repository
 from app.modulos.centros.schemas import (
     CentroAlta,
     CentroDetalle,
+    CentroPatch,
     NuevaVigenciaCentro,
     PaginadoCentros,
 )
@@ -68,6 +69,22 @@ def post_vigencia_centro(
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> CentroDetalle:
     detalle, etag = repository.registrar_vigencia_centro(
+        db, centro_id, datos, version_esperada, identidad.consumidor
+    )
+    response.headers["ETag"] = f'"{etag}"'
+    return detalle
+
+
+@router.patch("/{centro_id}", response_model=CentroDetalle)
+def patch_centro(
+    centro_id: int,
+    datos: CentroPatch,
+    response: Response,
+    version_esperada: bytes = Depends(exigir_if_match),
+    db: Session = Depends(get_db),
+    identidad: IdentidadConsumidor = Depends(requerir_escritura),
+) -> CentroDetalle:
+    detalle, etag = repository.actualizar_centro(
         db, centro_id, datos, version_esperada, identidad.consumidor
     )
     response.headers["ETag"] = f'"{etag}"'

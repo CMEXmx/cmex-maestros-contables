@@ -4,9 +4,11 @@ from pydantic import BaseModel
 RecursoSincronizable = Literal[
     "centros",
     "departamentos-centro",
+    "companias",
     "canales",
     "grupos",
     "productos",
+    "proyectos",
     "cuentas",
     "conceptos",
 ]

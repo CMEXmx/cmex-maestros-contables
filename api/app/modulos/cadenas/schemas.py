@@ -16,6 +16,7 @@ class RenglonResolverInput(BaseModel):
     ref: str = Field(..., min_length=1, max_length=100)
     concepto: str = Field(..., min_length=1, max_length=30)
     departamento_id: int | None = None
+    s21: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]{5}$")
     centro_id: int | None = None
     producto: str | None = Field(default=None, max_length=10)
     fecha: date | None = None

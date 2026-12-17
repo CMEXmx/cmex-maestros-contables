@@ -9,6 +9,7 @@ from app.modulos.centros.schemas import (
     CentroAtributoVigencia,
     CentroCodigoVigencia,
     CentroDetalle,
+    CentroPatch,
     NuevaVigenciaCentro,
 )
 
@@ -215,5 +216,29 @@ def registrar_vigencia_centro(
             "usuario": usuario,
         },
     )
+    db.commit()
+    return obtener_centro_detalle(db, centro_id)
+
+
+def actualizar_centro(
+    db: Session,
+    centro_id: int,
+    datos: CentroPatch,
+    version_esperada: bytes,
+    usuario: str,
+) -> tuple[CentroDetalle, str]:
+    db.execute(
+        text(
+            "EXEC mc.usp_actualizar_centro "
+            ":centro_id, :nombre, :activo, :version_esperada, :usuario"
+        ),
+        {
+            "centro_id": centro_id,
+            "nombre": datos.nombre,
+            "activo": datos.activo,
+            "version_esperada": version_esperada,
+            "usuario": usuario,
+        },
+    ).first()
     db.commit()
     return obtener_centro_detalle(db, centro_id)

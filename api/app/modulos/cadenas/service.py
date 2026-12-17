@@ -23,8 +23,10 @@ def _resolver_renglon(
     fecha_efectiva = renglon.fecha or fecha_general
     faltantes: list[FaltanteItem] = []
 
-    # 1. Resolver centro_id
+    # 1. Resolver centro_id (prioridad: centro_id -> departamento_centro -> fallback s21 único)
     centro_id = renglon.centro_id
+    detalle_sin_centro: str | None = None
+
     if centro_id is None and renglon.departamento_id is not None:
         row_dep = db.execute(
             text(
@@ -41,6 +43,38 @@ def _resolver_renglon(
         if row_dep:
             centro_id = row_dep.centro_id
 
+    if centro_id is None and renglon.s21:
+        s21_norm = renglon.s21.strip().upper()
+        rows_s21 = db.execute(
+            text(
+                """
+                SELECT DISTINCT cc.centro_id
+                FROM mc.centro_codigos cc
+                INNER JOIN mc.centros c ON c.centro_id = cc.centro_id
+                WHERE cc.sistema = N'S21'
+                  AND cc.codigo = :s21
+                  AND cc.vigente_desde <= :fecha
+                  AND (cc.vigente_hasta IS NULL OR cc.vigente_hasta >= :fecha)
+                  AND c.activo = 1
+                """
+            ),
+            {"s21": s21_norm, "fecha": fecha_efectiva},
+        ).all()
+        if len(rows_s21) == 1:
+            centro_id = rows_s21[0].centro_id
+        elif len(rows_s21) > 1:
+            detalle_sin_centro = (
+                f"El S21 {s21_norm} corresponde a {len(rows_s21)} centros vigentes al "
+                f"{fecha_efectiva}; requiere departamento_id mapeado o centro_id"
+            )
+        else:
+            detalle_sin_centro = (
+                f"No existe centro vigente para departamento {renglon.departamento_id} "
+                f"ni S21 {s21_norm} al {fecha_efectiva}"
+                if renglon.departamento_id is not None
+                else f"No existe centro vigente para S21 {s21_norm} al {fecha_efectiva}"
+            )
+
     centro_row = None
     arcs_codigo: str | None = None
     s21_codigo: str | None = None
@@ -50,7 +84,8 @@ def _resolver_renglon(
         faltantes.append(
             FaltanteItem(
                 codigo="SIN_CENTRO",
-                detalle=f"El departamento {renglon.departamento_id} no tiene centro vigente al {fecha_efectiva}",
+                detalle=detalle_sin_centro
+                or f"El departamento {renglon.departamento_id} no tiene centro vigente al {fecha_efectiva}",
             )
         )
     else:
