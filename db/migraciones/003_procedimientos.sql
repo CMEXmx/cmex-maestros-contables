@@ -68,7 +68,7 @@ BEGIN
     VALUES (UPPER(TRIM(@codigo)), TRIM(@nombre), 1, @usuario);
 
     SELECT producto AS codigo, nombre, activo,
-           CONVERT(VARCHAR(18), version, 1) AS version_hex
+           LOWER(sys.fn_varbintohexstr(version)) AS version_hex
     FROM mc.productos
     WHERE producto = UPPER(TRIM(@codigo));
 END
@@ -99,7 +99,7 @@ BEGIN
         THROW 50412, N'El producto fue modificado por otro usuario (ETag no coincide).', 1;
 
     SELECT producto AS codigo, nombre, activo,
-           CONVERT(VARCHAR(18), version, 1) AS version_hex
+           LOWER(sys.fn_varbintohexstr(version)) AS version_hex
     FROM mc.productos
     WHERE producto = @codigo;
 END

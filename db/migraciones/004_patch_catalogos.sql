@@ -27,7 +27,7 @@ BEGIN
         THROW 50412, N'El grupo fue modificado por otro usuario (ETag no coincide).', 1;
 
     SELECT grupo AS codigo, nombre, activo,
-           CONVERT(VARCHAR(18), version, 1) AS version_hex
+           LOWER(sys.fn_varbintohexstr(version)) AS version_hex
     FROM mc.grupos
     WHERE grupo = @codigo;
 END
@@ -58,7 +58,7 @@ BEGIN
         THROW 50412, N'El canal fue modificado por otro usuario (ETag no coincide).', 1;
 
     SELECT canal AS codigo, nombre, activo,
-           CONVERT(VARCHAR(18), version, 1) AS version_hex
+           LOWER(sys.fn_varbintohexstr(version)) AS version_hex
     FROM mc.canales
     WHERE canal = @codigo;
 END
@@ -89,7 +89,7 @@ BEGIN
         THROW 50412, N'El proyecto fue modificado por otro usuario (ETag no coincide).', 1;
 
     SELECT proyecto AS codigo, nombre, activo,
-           CONVERT(VARCHAR(18), version, 1) AS version_hex
+           LOWER(sys.fn_varbintohexstr(version)) AS version_hex
     FROM mc.proyectos
     WHERE proyecto = @codigo;
 END
@@ -120,7 +120,7 @@ BEGIN
         THROW 50412, N'La compañía fue modificada por otro usuario (ETag no coincide).', 1;
 
     SELECT compania_id, libro, codigo, nombre, activa,
-           CONVERT(VARCHAR(18), version, 1) AS version_hex
+           LOWER(sys.fn_varbintohexstr(version)) AS version_hex
     FROM mc.companias
     WHERE compania_id = @compania_id;
 END
@@ -157,7 +157,7 @@ BEGIN
         THROW 50412, N'La cuenta fue modificada por otro usuario (ETag no coincide).', 1;
 
     SELECT cuenta, nombre, vigente_desde, vigente_hasta,
-           CONVERT(VARCHAR(18), version, 1) AS version_hex
+           LOWER(sys.fn_varbintohexstr(version)) AS version_hex
     FROM mc.cuentas
     WHERE cuenta = @cuenta;
 END
