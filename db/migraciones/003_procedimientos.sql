@@ -1,3 +1,4 @@
+-- repetible: solo CREATE OR ALTER de procedimientos; db-init lo vuelve a correr cuando cambia.
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO

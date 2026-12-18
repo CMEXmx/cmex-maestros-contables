@@ -30,6 +30,10 @@ services:
       DB_ADMIN_PASSWORD: "${DB_ADMIN_PASSWORD}"
       APP_DB_USER: "${APP_DB_USER}"
       APP_DB_PASSWORD: "${APP_DB_PASSWORD}"
+      # aplicar | revisar (solo lista lo pendiente). DB_INIT_BASE: en una base que ya existía sin
+      # registro, hasta qué migración ya está aplicada (p. ej. 006); ver infra/db/init.sh.
+      DB_INIT_MODO: "${DB_INIT_MODO:-aplicar}"
+      DB_INIT_BASE: "${DB_INIT_BASE:-}"
     depends_on:
       db:
         condition: service_healthy
