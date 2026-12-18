@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.bitacora import BitacoraMiddleware
 from app.core.config import settings
 from app.core.errores import registrar_manejadores_errores
+from app.core.seguridad import consumidores
 from app.modulos.salud.router import router as salud_router
 from app.modulos.catalogos.router import router as catalogos_router
 from app.modulos.centros.router import router as centros_router
@@ -13,6 +14,10 @@ from app.modulos.cargas.router import router as cargas_router
 from app.modulos.huecos.router import router as huecos_router
 
 es_produccion = settings.entorno.lower() == "produccion"
+
+# Las llaves de los consumidores se validan al arrancar: un CONSUMIDORES mal escrito no levanta la API.
+if es_produccion and not consumidores():
+    raise RuntimeError("CONSUMIDORES está vacío: nadie podría usar la API.")
 
 app = FastAPI(
     title="API Maestros Contables",

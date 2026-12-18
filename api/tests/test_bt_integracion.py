@@ -2,6 +2,7 @@ import time
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from app.core.database import SessionLocal
+from tests.firmas import token
 
 
 def _obtener_centro_con_s21_unico() -> tuple[int, str, str]:
@@ -173,7 +174,7 @@ def test_cambios_companias_y_proyectos(
 def test_producto_con_etag_y_usuario_de_origen(
     client: TestClient, headers_auth: dict[str, str]
 ) -> None:
-    """BT lee el ETag de un GL para cambiarlo y manda quién lo cambió (X-Usuario-Origen)."""
+    """BT lee el ETag de un GL para cambiarlo y manda quién lo cambió (claim usr del token)."""
     with SessionLocal() as db:
         codigo = db.execute(text("SELECT TOP 1 producto FROM mc.productos ORDER BY producto")).scalar_one()
 
@@ -186,7 +187,7 @@ def test_producto_con_etag_y_usuario_de_origen(
         resp_patch = client.patch(
             f"/v1/productos/{codigo}",
             json={"nombre": f"{original['nombre']} (Test)"},
-            headers={**headers_auth, "If-Match": etag, "X-Usuario-Origen": "J00853"},
+            headers={"Authorization": f"Bearer {token(usr='J00853')}", "If-Match": etag},
         )
         assert resp_patch.status_code == 200
         with SessionLocal() as db:
@@ -204,8 +205,8 @@ def test_producto_con_etag_y_usuario_de_origen(
     assert resp_restore.status_code == 200
 
     assert client.get("/v1/productos/NOEXISTE", headers=headers_auth).status_code == 404
-    malo = client.get(f"/v1/productos/{codigo}", headers={**headers_auth, "X-Usuario-Origen": "J0 <x>"})
-    assert malo.status_code == 400
+    malo = client.get(f"/v1/productos/{codigo}", headers={"Authorization": f"Bearer {token(usr='J0 <x>')}"})
+    assert malo.status_code == 401
 
 
 def test_cambios_de_recursos_con_ruta_por_id(

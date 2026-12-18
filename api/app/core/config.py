@@ -16,11 +16,8 @@ class Settings(BaseSettings):
     app_db_password: str = ""
     db_encrypt: bool = False
 
-    # Seguridad y autenticación
-    auth_modo: str = "llave"  # entra | llave
-    entra_tenant_id: str = ""
-    entra_api_audience: str = "api://maestros-contables"
-    api_llaves_hash: str = ""
+    # Seguridad: consumidores con su llave pública Ed25519 (core/seguridad.py). nombre:alcances:llave,…
+    consumidores: str = ""
     cors_origenes: str = ""
     limite_peticiones_min: int = 600
 

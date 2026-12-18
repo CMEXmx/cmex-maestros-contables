@@ -14,8 +14,7 @@ servers:
     description: Desarrollo local (Docker + Nginx)
 
 security:
-  - OAuth2Entra: [maestros.lectura]
-  - ApiKeyHeader: []
+  - TokenFirmado: [maestros.lectura]
 
 tags:
   - name: Salud
@@ -148,8 +147,7 @@ paths:
       tags: [Catálogos]
       summary: Dar de alta un nuevo producto (GL)
       security:
-        - OAuth2Entra: [maestros.escritura]
-        - ApiKeyHeader: []
+        - TokenFirmado: [maestros.escritura]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKeyHeader'
       requestBody:
@@ -179,8 +177,7 @@ paths:
       tags: [Catálogos]
       summary: Actualizar nombre o estado activo de un producto (GL)
       security:
-        - OAuth2Entra: [maestros.escritura]
-        - ApiKeyHeader: []
+        - TokenFirmado: [maestros.escritura]
       parameters:
         - name: codigo
           in: path
@@ -297,8 +294,7 @@ paths:
       tags: [Centros y Mapeo]
       summary: Dar de alta un nuevo centro de costo con su vigencia inicial
       security:
-        - OAuth2Entra: [maestros.escritura]
-        - ApiKeyHeader: []
+        - TokenFirmado: [maestros.escritura]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKeyHeader'
       requestBody:
@@ -350,8 +346,7 @@ paths:
       tags: [Centros y Mapeo]
       summary: Actualizar nombre o estado activo de un centro (concurrencia optimista con If-Match)
       security:
-        - OAuth2Entra: [maestros.escritura]
-        - ApiKeyHeader: []
+        - TokenFirmado: [maestros.escritura]
       parameters:
         - name: centro_id
           in: path
@@ -386,8 +381,7 @@ paths:
       tags: [Centros y Mapeo]
       summary: Registrar una nueva vigencia de códigos o atributos para un centro (cierra la anterior)
       security:
-        - OAuth2Entra: [maestros.escritura]
-        - ApiKeyHeader: []
+        - TokenFirmado: [maestros.escritura]
       parameters:
         - name: centro_id
           in: path
@@ -437,8 +431,7 @@ paths:
       tags: [Centros y Mapeo]
       summary: Registrar nueva vigencia de mapeo departamento -> centro
       security:
-        - OAuth2Entra: [maestros.escritura]
-        - ApiKeyHeader: []
+        - TokenFirmado: [maestros.escritura]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKeyHeader'
       requestBody:
@@ -462,8 +455,7 @@ paths:
       tags: [Centros y Mapeo]
       summary: Cerrar la excepción abierta de un departamento fijando vigente_hasta
       security:
-        - OAuth2Entra: [maestros.escritura]
-        - ApiKeyHeader: []
+        - TokenFirmado: [maestros.escritura]
       parameters:
         - name: departamento_id
           in: path
@@ -493,8 +485,7 @@ paths:
       tags: [Centros y Mapeo]
       summary: Registrar nueva vigencia de regla (sistema, concepto) -> cuenta
       security:
-        - OAuth2Entra: [maestros.escritura]
-        - ApiKeyHeader: []
+        - TokenFirmado: [maestros.escritura]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKeyHeader'
       requestBody:
@@ -594,8 +585,7 @@ paths:
       tags: [Cargas]
       summary: Subir archivo Excel a staging y generar vista previa sin aplicar cambios
       security:
-        - OAuth2Entra: [maestros.escritura]
-        - ApiKeyHeader: []
+        - TokenFirmado: [maestros.escritura]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKeyHeader'
       requestBody:
@@ -631,8 +621,7 @@ paths:
       tags: [Cargas]
       summary: Consultar estado y vista previa de una carga en staging
       security:
-        - OAuth2Entra: [maestros.escritura]
-        - ApiKeyHeader: []
+        - TokenFirmado: [maestros.escritura]
       parameters:
         - name: carga_id
           in: path
@@ -658,8 +647,7 @@ paths:
       tags: [Cargas]
       summary: Aplicar transaccionalmente una carga previamente validada
       security:
-        - OAuth2Entra: [maestros.escritura]
-        - ApiKeyHeader: []
+        - TokenFirmado: [maestros.escritura]
       parameters:
         - name: carga_id
           in: path
@@ -685,8 +673,7 @@ paths:
       tags: [Administración]
       summary: Cerrar un periodo contable mensual para impedir cambios retroactivos
       security:
-        - OAuth2Entra: [maestros.escritura]
-        - ApiKeyHeader: []
+        - TokenFirmado: [maestros.escritura]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKeyHeader'
       requestBody:
@@ -727,19 +714,18 @@ paths:
 
 components:
   securitySchemes:
-    OAuth2Entra:
-      type: oauth2
-      flows:
-        clientCredentials:
-          tokenUrl: https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token
-          scopes:
-            maestros.lectura: Consultar catálogos, centros, cambios y resolver cadenas
-            maestros.escritura: Administrar catálogos, vigencias, cargas Excel y cierres de mes
-    ApiKeyHeader:
-      type: apiKey
-      in: header
-      name: X-Api-Key
-      description: Llave temporal solo para entornos de desarrollo y QA
+    TokenFirmado:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT (EdDSA / Ed25519)
+      description: |
+        Cada consumidor firma con SU llave privada Ed25519 un JWT corto por petición; maestros solo
+        guarda la llave pública (variable CONSUMIDORES) y verifica la firma.
+        Claims: iss (consumidor), aud = maestros-contables, iat, exp (máximo 5 minutos), jti;
+        scope opcional (maestros.lectura y/o maestros.escritura; solo reduce lo permitido al
+        consumidor); usr opcional (quién hizo el cambio en el consumidor; se guarda como autor).
+        Alcances: maestros.lectura (consultar catálogos, centros, cambios y resolver cadenas) y
+        maestros.escritura (administrar catálogos, vigencias, cargas Excel y cierres de mes).
 
   parameters:
     ActivosParam:
