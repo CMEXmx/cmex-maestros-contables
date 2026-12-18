@@ -3,6 +3,8 @@
 Servicio corporativo de Contabilidad para la administración de catálogos, centros de costo,
 vigencias organizacionales y resolución dinámica de cadenas contables.
 
+Consumidores de la API (alta, rotación y baja de llaves): [docs/consumidores-y-llaves.md](docs/consumidores-y-llaves.md).
+
 ## Arranque rápido en desarrollo
 
 1. Generar certificados TLS locales:
