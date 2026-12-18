@@ -7,7 +7,7 @@ servir en segundos.
 
 Configuración (CONSUMIDORES, separados por coma): `nombre:alcances:llave_publica`
   - alcances: `lectura`, `escritura` o `lectura+escritura`.
-  - llave_publica: los 32 bytes de la llave pública Ed25519 en base64url (infra/llaves.py la genera).
+  - llave_publica: los 32 bytes de la llave pública Ed25519 en base64url (la genera `python -m app.core.llaves`).
 
 Token: `Authorization: Bearer <JWT>` con alg EdDSA y
   - iss: el consumidor; aud: «maestros-contables»; iat y exp (vida máxima 5 minutos), jti.
