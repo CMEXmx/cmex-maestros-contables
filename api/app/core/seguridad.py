@@ -1,9 +1,10 @@
 import hashlib
 import hmac
+import re
 from dataclasses import dataclass
 import jwt
 from jwt import PyJWKClient
-from fastapi import Security, status
+from fastapi import Header, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer, APIKeyHeader
 from app.core.config import settings
 from app.core.errores import ProblemException
@@ -22,10 +23,35 @@ def _get_jwks_client() -> PyJWKClient:
     return _jwks_client
 
 
+# Quién hizo el cambio dentro del sistema consumidor (p. ej. el número de empleado en BT). Solo se
+# acepta de un consumidor ya autenticado y solo sirve para la bitácora (modificado_por), nunca para
+# permisos: los alcances siguen siendo los del consumidor.
+_USUARIO_ORIGEN = re.compile(r"^[A-Za-z0-9._@-]{1,50}$")
+
+
 @dataclass
 class IdentidadConsumidor:
     consumidor: str
     alcances: set[str]
+    origen: str | None = None
+
+    @property
+    def usuario(self) -> str:
+        """Lo que se guarda como autor: «consumidor:usuario» si el consumidor lo mandó."""
+        return f"{self.consumidor}:{self.origen}"[:100] if self.origen else self.consumidor
+
+
+def _origen(valor: str | None) -> str | None:
+    if valor is None or not valor.strip():
+        return None
+    if not _USUARIO_ORIGEN.match(valor.strip()):
+        raise ProblemException(
+            status.HTTP_400_BAD_REQUEST,
+            "X-Usuario-Origen inválido",
+            "X-Usuario-Origen solo admite letras, números y . _ @ - (máximo 50).",
+            "https://maestros/errores/usuario-origen-invalido",
+        )
+    return valor.strip().upper()
 
 
 def _parsear_llaves_configuradas() -> dict[str, str]:
@@ -43,7 +69,9 @@ def _parsear_llaves_configuradas() -> dict[str, str]:
 def autenticar_consumidor(
     bearer: HTTPAuthorizationCredentials | None = Security(bearer_scheme),
     api_key: str | None = Security(api_key_scheme),
+    usuario_origen: str | None = Header(default=None, alias="X-Usuario-Origen"),
 ) -> IdentidadConsumidor:
+    origen = _origen(usuario_origen)
     if settings.auth_modo == "llave":
         if not api_key:
             raise ProblemException(
@@ -59,6 +87,7 @@ def autenticar_consumidor(
                 return IdentidadConsumidor(
                     consumidor=consumidor,
                     alcances={"maestros.lectura", "maestros.escritura"},
+                    origen=origen,
                 )
         raise ProblemException(
             status.HTTP_401_UNAUTHORIZED,
@@ -100,4 +129,4 @@ def autenticar_consumidor(
     alcances = set(roles) | set(scp)
     consumidor = payload.get("azp") or payload.get("appid") or payload.get("sub") or "desconocido"
 
-    return IdentidadConsumidor(consumidor=consumidor, alcances=alcances)
+    return IdentidadConsumidor(consumidor=consumidor, alcances=alcances, origen=origen)

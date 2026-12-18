@@ -40,10 +40,11 @@ registrar_manejadores_errores(app)
 
 # Rutas activas
 app.include_router(salud_router)
+# Primero /{recurso}/cambios: si no, /centros/{centro_id} y /productos/{codigo} se quedan con «cambios».
+app.include_router(cambios_router)
 app.include_router(catalogos_router)
 app.include_router(centros_router)
 app.include_router(mapeo_router)
 app.include_router(cadenas_router)
-app.include_router(cambios_router)
 app.include_router(cargas_router)
 app.include_router(huecos_router)

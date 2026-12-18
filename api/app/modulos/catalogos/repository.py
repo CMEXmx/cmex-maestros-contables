@@ -1,6 +1,8 @@
 from datetime import date
+from fastapi import status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from app.core.errores import ProblemException
 from app.modulos.catalogos.schemas import (
     CatalogoSimpleAlta,
     CatalogoSimpleItem,
@@ -161,6 +163,25 @@ def listar_conceptos(
         )
         for r in rows
     ]
+
+
+def obtener_producto(db: Session, codigo: str) -> tuple[CatalogoSimpleItem, str]:
+    """Un producto (GL) con su ETag, para cambiarlo después con If-Match."""
+    row = db.execute(
+        # La versión se convierte en SQL (como los procedimientos): el rowversion crudo no siempre llega como bytes.
+        text("SELECT producto, nombre, activo, LOWER(CONVERT(VARCHAR(18), CAST(version AS BINARY(8)), 1)) AS version_hex"
+             " FROM mc.productos WHERE producto = :codigo"),
+        {"codigo": codigo.strip().upper()},
+    ).first()
+    if not row:
+        raise ProblemException(
+            status.HTTP_404_NOT_FOUND,
+            "Producto no encontrado",
+            f"No existe el producto {codigo.strip().upper()}.",
+            "https://maestros/errores/no-encontrado",
+        )
+    item = CatalogoSimpleItem(codigo=row.producto, nombre=row.nombre, activo=bool(row.activo))
+    return item, row.version_hex
 
 
 def crear_producto(

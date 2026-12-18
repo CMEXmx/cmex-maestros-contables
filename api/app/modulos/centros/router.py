@@ -50,7 +50,7 @@ def post_centro(
     db: Session = Depends(get_db),
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> CentroDetalle:
-    detalle, etag = repository.crear_centro(db, datos, identidad.consumidor)
+    detalle, etag = repository.crear_centro(db, datos, identidad.usuario)
     response.headers["ETag"] = f'"{etag}"'
     return detalle
 
@@ -69,7 +69,7 @@ def post_vigencia_centro(
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> CentroDetalle:
     detalle, etag = repository.registrar_vigencia_centro(
-        db, centro_id, datos, version_esperada, identidad.consumidor
+        db, centro_id, datos, version_esperada, identidad.usuario
     )
     response.headers["ETag"] = f'"{etag}"'
     return detalle
@@ -85,7 +85,7 @@ def patch_centro(
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> CentroDetalle:
     detalle, etag = repository.actualizar_centro(
-        db, centro_id, datos, version_esperada, identidad.consumidor
+        db, centro_id, datos, version_esperada, identidad.usuario
     )
     response.headers["ETag"] = f'"{etag}"'
     return detalle

@@ -29,7 +29,7 @@ async def post_carga(
 
     contenido = await archivo.read()
     preview, etag = repository.registrar_y_previsualizar_carga(
-        db, tipo, archivo.filename, contenido, identidad.consumidor
+        db, tipo, archivo.filename, contenido, identidad.usuario
     )
     response.headers["ETag"] = f'"{etag}"'
     return preview
@@ -56,7 +56,7 @@ def post_aplicar_carga(
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> CargaPreview:
     preview, etag = repository.aplicar_carga_transaccional(
-        db, carga_id, version_esperada, identidad.consumidor
+        db, carga_id, version_esperada, identidad.usuario
     )
     response.headers["ETag"] = f'"{etag}"'
     return preview

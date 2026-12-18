@@ -42,7 +42,7 @@ def post_departamento_centro(
     db: Session = Depends(get_db),
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> DepartamentoCentroItem:
-    return repository.registrar_departamento_centro(db, datos, identidad.consumidor)
+    return repository.registrar_departamento_centro(db, datos, identidad.usuario)
 
 
 @router.post(
@@ -56,7 +56,7 @@ def post_cerrar_departamento_centro(
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> DepartamentoCentroItem:
     return repository.cerrar_departamento_centro(
-        db, departamento_id, datos, identidad.consumidor
+        db, departamento_id, datos, identidad.usuario
     )
 
 
@@ -70,7 +70,7 @@ def post_regla_imputacion(
     db: Session = Depends(get_db),
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> ConceptoConCuenta:
-    return repository.registrar_regla_imputacion(db, datos, identidad.consumidor)
+    return repository.registrar_regla_imputacion(db, datos, identidad.usuario)
 
 
 @router.post(
@@ -84,4 +84,4 @@ def post_mes_cerrado(
     db: Session = Depends(get_db),
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> MesCerradoItem:
-    return repository.cerrar_mes(db, datos, identidad.consumidor)
+    return repository.cerrar_mes(db, datos, identidad.usuario)

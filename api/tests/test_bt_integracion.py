@@ -168,3 +168,51 @@ def test_cambios_companias_y_proyectos(
         assert "cambios" in body
         assert body["siguiente"].startswith("0x")
         assert isinstance(body["hay_mas"], bool)
+
+
+def test_producto_con_etag_y_usuario_de_origen(
+    client: TestClient, headers_auth: dict[str, str]
+) -> None:
+    """BT lee el ETag de un GL para cambiarlo y manda quién lo cambió (X-Usuario-Origen)."""
+    with SessionLocal() as db:
+        codigo = db.execute(text("SELECT TOP 1 producto FROM mc.productos ORDER BY producto")).scalar_one()
+
+    resp_get = client.get(f"/v1/productos/{codigo}", headers=headers_auth)
+    assert resp_get.status_code == 200
+    original = resp_get.json()
+    etag = resp_get.headers["ETag"]
+
+    try:
+        resp_patch = client.patch(
+            f"/v1/productos/{codigo}",
+            json={"nombre": f"{original['nombre']} (Test)"},
+            headers={**headers_auth, "If-Match": etag, "X-Usuario-Origen": "J00853"},
+        )
+        assert resp_patch.status_code == 200
+        with SessionLocal() as db:
+            autor = db.execute(
+                text("SELECT modificado_por FROM mc.productos WHERE producto = :c"), {"c": codigo}
+            ).scalar_one()
+        assert autor.endswith(":J00853")
+    finally:  # se restaura aunque la prueba falle a la mitad
+        vigente = client.get(f"/v1/productos/{codigo}", headers=headers_auth)
+        resp_restore = client.patch(
+            f"/v1/productos/{codigo}",
+            json={"nombre": original["nombre"]},
+            headers={**headers_auth, "If-Match": vigente.headers["ETag"]},
+        )
+    assert resp_restore.status_code == 200
+
+    assert client.get("/v1/productos/NOEXISTE", headers=headers_auth).status_code == 404
+    malo = client.get(f"/v1/productos/{codigo}", headers={**headers_auth, "X-Usuario-Origen": "J0 <x>"})
+    assert malo.status_code == 400
+
+
+def test_cambios_de_recursos_con_ruta_por_id(
+    client: TestClient, headers_auth: dict[str, str]
+) -> None:
+    """/centros/{centro_id} y /productos/{codigo} no deben quedarse con /…/cambios (BT replica por aquí)."""
+    for recurso in ("centros", "productos", "departamentos-centro", "conceptos", "cuentas"):
+        resp = client.get(f"/v1/{recurso}/cambios", headers=headers_auth)
+        assert resp.status_code == 200, recurso
+        assert "cambios" in resp.json()

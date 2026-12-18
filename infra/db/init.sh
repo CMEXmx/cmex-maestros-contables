@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SQLCMD="sqlcmd -S ${DB_HOST},${DB_PORT} -U ${DB_ADMIN_USER} -P ${DB_ADMIN_PASSWORD} -C -b -I"
+SQLCMD="sqlcmd -S ${DB_HOST},${DB_PORT} -U ${DB_ADMIN_USER} -P ${DB_ADMIN_PASSWORD} -C -b -I -f 65001"
 
 echo "[db-init] Esperando disponibilidad de SQL Server en ${DB_HOST}:${DB_PORT}..."
 for i in $(seq 1 30); do

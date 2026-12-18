@@ -80,7 +80,19 @@ def post_producto(
     db: Session = Depends(get_db),
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> CatalogoSimpleItem:
-    item, etag = repository.crear_producto(db, datos, identidad.consumidor)
+    item, etag = repository.crear_producto(db, datos, identidad.usuario)
+    response.headers["ETag"] = f'"{etag}"'
+    return item
+
+
+@router.get("/productos/{codigo}", response_model=CatalogoSimpleItem)
+def get_producto(
+    codigo: str,
+    response: Response,
+    db: Session = Depends(get_db),
+    _: IdentidadConsumidor = Depends(requerir_lectura),
+) -> CatalogoSimpleItem:
+    item, etag = repository.obtener_producto(db, codigo)
     response.headers["ETag"] = f'"{etag}"'
     return item
 
@@ -95,7 +107,7 @@ def patch_producto(
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> CatalogoSimpleItem:
     item, etag = repository.actualizar_producto(
-        db, codigo, datos, version_esperada, identidad.consumidor
+        db, codigo, datos, version_esperada, identidad.usuario
     )
     response.headers["ETag"] = f'"{etag}"'
     return item
@@ -147,7 +159,7 @@ def patch_compania(
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> CompaniaItem:
     item, etag = repository.actualizar_compania(
-        db, compania_id, datos, version_esperada, identidad.consumidor
+        db, compania_id, datos, version_esperada, identidad.usuario
     )
     response.headers["ETag"] = f'"{etag}"'
     return item
@@ -163,7 +175,7 @@ def patch_grupo(
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> CatalogoSimpleItem:
     item, etag = repository.actualizar_catalogo_simple(
-        db, "grupos", codigo, datos, version_esperada, identidad.consumidor
+        db, "grupos", codigo, datos, version_esperada, identidad.usuario
     )
     response.headers["ETag"] = f'"{etag}"'
     return item
@@ -179,7 +191,7 @@ def patch_canal(
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> CatalogoSimpleItem:
     item, etag = repository.actualizar_catalogo_simple(
-        db, "canales", codigo, datos, version_esperada, identidad.consumidor
+        db, "canales", codigo, datos, version_esperada, identidad.usuario
     )
     response.headers["ETag"] = f'"{etag}"'
     return item
@@ -195,7 +207,7 @@ def patch_proyecto(
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> CatalogoSimpleItem:
     item, etag = repository.actualizar_catalogo_simple(
-        db, "proyectos", codigo, datos, version_esperada, identidad.consumidor
+        db, "proyectos", codigo, datos, version_esperada, identidad.usuario
     )
     response.headers["ETag"] = f'"{etag}"'
     return item
@@ -211,7 +223,7 @@ def patch_cuenta(
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> CuentaItem:
     item, etag = repository.actualizar_cuenta(
-        db, cuenta, datos, version_esperada, identidad.consumidor
+        db, cuenta, datos, version_esperada, identidad.usuario
     )
     response.headers["ETag"] = f'"{etag}"'
     return item
@@ -228,7 +240,7 @@ def patch_concepto(
     identidad: IdentidadConsumidor = Depends(requerir_escritura),
 ) -> ConceptoConCuenta:
     item, etag = repository.actualizar_concepto(
-        db, sistema, concepto, datos, version_esperada, identidad.consumidor
+        db, sistema, concepto, datos, version_esperada, identidad.usuario
     )
     response.headers["ETag"] = f'"{etag}"'
     return item
